@@ -53,7 +53,8 @@ const VistaTexto = ({ archivo }) => {
   return <pre className="ph-vista-previa__texto">{estado.texto}</pre>;
 };
 
-const VistaPrevia = ({ archivo, alto = 440 }) => {
+// `conDescarga={false}` para un archivo que todavía no se sube (se ve desde el computador).
+const VistaPrevia = ({ archivo, alto = 440, conDescarga = true }) => {
   if (!archivo) return null;
 
   const modo = archivo.url ? modoVistaPrevia(archivo) : 'ficha';
@@ -70,7 +71,7 @@ const VistaPrevia = ({ archivo, alto = 440 }) => {
               : etiquetaFormato(archivo)}
           </span>
         </span>
-        <DescargarArchivo archivo={archivo} conVistaPrevia={false} />
+        {conDescarga && <DescargarArchivo archivo={archivo} conVistaPrevia={false} />}
       </div>
 
       <div className="ph-vista-previa__lienzo">
@@ -113,11 +114,15 @@ const VistaPrevia = ({ archivo, alto = 440 }) => {
           <div className="ph-vista-previa__ficha">
             <p className="ph-estado__titulo">{etiquetaFormato(archivo)}</p>
             <p className="ph-estado__apoyo">
-              {archivo.url
+              {!conDescarga
+                ? 'Este formato no se puede mostrar antes de subirlo. Los documentos de Word, Excel y PowerPoint se pueden ver con «Ver» una vez publicados.'
+                : archivo.url
                 ? 'Este formato no se puede mostrar dentro del navegador. Descárgalo para revisarlo.'
                 : 'El contenido de este archivo no está disponible tras recargar la página; es una limitación de los datos simulados.'}
             </p>
-            <DescargarArchivo archivo={archivo} etiqueta="Descargar para revisar" tamano="normal" conVistaPrevia={false} />
+            {conDescarga && (
+              <DescargarArchivo archivo={archivo} etiqueta="Descargar para revisar" tamano="normal" conVistaPrevia={false} />
+            )}
           </div>
         )}
       </div>
