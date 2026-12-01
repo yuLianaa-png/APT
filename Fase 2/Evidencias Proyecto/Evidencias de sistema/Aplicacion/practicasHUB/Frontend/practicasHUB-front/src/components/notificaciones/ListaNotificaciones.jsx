@@ -34,6 +34,7 @@ const SIGNOS = {
   [TIPO_NOTIFICACION.MENSAJE_RECIBIDO]: '✉',
   [TIPO_NOTIFICACION.SUPERVISOR_ACTUALIZADO]: '↻',
   [TIPO_NOTIFICACION.OBSERVACION_SUPERVISOR]: '!',
+  [TIPO_NOTIFICACION.VALIDACION_SUPERVISOR]: '✓',
   [TIPO_NOTIFICACION.EVALUACION_SIN_PAUTA]: '!',
   [TIPO_NOTIFICACION.EVALUACION_RECIBIDA]: '↓',
   [TIPO_NOTIFICACION.EVALUACION_PUBLICADA]: '★',
@@ -58,6 +59,7 @@ const TONOS = {
   [TIPO_NOTIFICACION.MENSAJE_RECIBIDO]: 'info',
   [TIPO_NOTIFICACION.SUPERVISOR_ACTUALIZADO]: 'info',
   [TIPO_NOTIFICACION.OBSERVACION_SUPERVISOR]: 'espera',
+  [TIPO_NOTIFICACION.VALIDACION_SUPERVISOR]: 'exito',
   [TIPO_NOTIFICACION.EVALUACION_SIN_PAUTA]: 'espera',
   [TIPO_NOTIFICACION.EVALUACION_RECIBIDA]: 'exito',
   [TIPO_NOTIFICACION.EVALUACION_PUBLICADA]: 'exito',
@@ -69,6 +71,7 @@ const ListaNotificaciones = ({
   alVer,
   abriendo = null,
   vacio = null,
+  alMarcarTodas = null,
 }) => {
   const [filtro, setFiltro] = useState(FILTRO.NO_VISTAS);
 
@@ -81,8 +84,7 @@ const ListaNotificaciones = ({
     );
   }
 
-  // `leida` es como estaba al abrir la página: la página las marca leídas en el servidor,
-  // pero la lista recuerda cuáles eran nuevas mientras el usuario no la recargue.
+  // Una notificación queda leída solo cuando se abre con «Ver» o con «Marcar todas como leídas».
   const noVistas = notificaciones.filter((aviso) => aviso.leida === false);
   const visibles = filtro === FILTRO.NO_VISTAS ? noVistas : notificaciones;
 
@@ -105,6 +107,11 @@ const ListaNotificaciones = ({
         >
           {`Todas (${notificaciones.length})`}
         </Boton>
+        {alMarcarTodas && noVistas.length > 0 && (
+          <button type="button" className="ph-enlace-sutil" onClick={alMarcarTodas}>
+            Marcar todas como leídas
+          </button>
+        )}
       </div>
 
       {visibles.length === 0 ? (

@@ -2,7 +2,11 @@ import Campo from './Campo';
 
 // Componente de filtros, con campos de búsqueda y selección, resultados y acciones opcionales.
 
-const Filtros = ({ campos, resultados = null, total = null, acciones = null }) => (
+// Si se pasa `alLimpiar`, aparece «Quitar filtros» mientras `hayFiltros` sea verdadero.
+
+const Filtros = ({
+  campos, resultados = null, total = null, acciones = null, hayFiltros = false, alLimpiar = null,
+}) => (
   <search className="ph-filtros" role="search">
     {campos.map((campo) => (
       <Campo
@@ -36,6 +40,12 @@ const Filtros = ({ campos, resultados = null, total = null, acciones = null }) =
     ))}
 
     {acciones}
+
+    {alLimpiar && hayFiltros && (
+      <button type="button" className="ph-enlace-sutil ph-filtros__limpiar" onClick={alLimpiar}>
+        Quitar filtros
+      </button>
+    )}
 
     {resultados !== null && (
       <p className="ph-campo__ayuda" aria-live="polite">

@@ -209,6 +209,8 @@ const DocenteDashboard = () => {
       <Filtros
         resultados={visibles.length}
         total={estado.grupos.length}
+        hayFiltros={hayFiltros}
+        alLimpiar={() => { setTexto(''); setAnio(TODOS); setFiltroEstado(TODOS); }}
         campos={[
           {
             clave: 'texto',

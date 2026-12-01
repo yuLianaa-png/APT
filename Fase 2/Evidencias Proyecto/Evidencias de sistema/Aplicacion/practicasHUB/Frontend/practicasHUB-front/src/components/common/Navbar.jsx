@@ -19,7 +19,7 @@ const Navbar = () => {
   return (
     <header className="ph-navbar">
       <div className="ph-navbar__marca">
-        <span className="ph-navbar__sigla" aria-hidden="true">PH</span>
+        <span className="ph-navbar__sigla" aria-hidden="true" translate="no">PH</span>
         <strong>PrácticasHub</strong>
       </div>
 

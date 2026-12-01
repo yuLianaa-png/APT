@@ -176,12 +176,14 @@ public class SupervisorService {
         List<PracticeLog> logs = logsOf(enrollment);
         LocalDateTime now = LocalDateTime.now();
         List<PracticeLog> changed = new ArrayList<>();
+        List<PracticeLog> validated = new ArrayList<>();
         for (Long logId : toValidate) {
             PracticeLog log = logOf(logs, logId);
             log.setSupervisorStatus(VALIDATED);
             log.setSupervisorComment(null);
             log.setSupervisorReviewedAt(now);
             changed.add(log);
+            validated.add(log);
         }
         List<PracticeLog> observed = new ArrayList<>();
         for (Map.Entry<Long, String> entry : toObserve.entrySet()) {
@@ -198,6 +200,18 @@ public class SupervisorService {
             observed.add(log);
         }
         logRepository.saveAll(changed);
+
+        //lo validado tambien se avisa - un solo aviso por revision, no uno por jornada
+        if (!validated.isEmpty()) {
+            String student = nameOr(enrollment.getStudentId(), "un estudiante");
+            String detail = (validated.size() == 1
+                    ? "la jornada del " + validated.get(0).getLogDate().format(DATE_FORMAT)
+                    : validated.size() + " jornadas") + " (" + formatHours(hours(validated, null)) + " h)";
+            notify(group.getIdProfessor(), group, "SUPERVISOR_VALIDATION", "Jornadas validadas por el supervisor",
+                    "El supervisor de " + student + " validó " + detail + ".", enrollment.getEnrollmentId());
+            notify(enrollment.getStudentId(), group, "SUPERVISOR_VALIDATION", "Jornadas validadas por el supervisor",
+                    "Tu supervisor validó " + detail + ".", enrollment.getEnrollmentId());
+        }
 
         //las observaciones le llegan al docente y al estudiante
         if (!observed.isEmpty()) {
@@ -308,6 +322,11 @@ public class SupervisorService {
 
     private static long countByStatus(List<PracticeLog> logs, String status) {
         return logs.stream().filter(log -> status.equals(statusOf(log))).count();
+    }
+
+    //12.0 -> "12"; 3.5 -> "3,5"
+    private static String formatHours(double hours) {
+        return hours == Math.floor(hours) ? String.valueOf((long) hours) : String.valueOf(hours).replace('.', ',');
     }
 
     //status null = todas las horas

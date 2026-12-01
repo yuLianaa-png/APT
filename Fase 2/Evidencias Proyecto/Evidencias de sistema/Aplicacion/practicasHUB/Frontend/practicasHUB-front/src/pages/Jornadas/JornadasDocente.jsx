@@ -80,6 +80,8 @@ const JornadasDocente = () => {
       <Filtros
         resultados={visibles.length}
         total={estado.padron.length}
+        hayFiltros={nombre.trim() !== ''}
+        alLimpiar={() => setNombre('')}
         campos={[
           {
             clave: 'nombre',

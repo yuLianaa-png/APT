@@ -1148,6 +1148,7 @@ const TIPOS_NOTIFICACION = {
   // Supervisor del centro de práctica: la referencia es la vinculación.
   SUPERVISOR_UPDATED: [TIPO_NOTIFICACION.SUPERVISOR_ACTUALIZADO, TIPO_REFERENCIA.VINCULACION],
   SUPERVISOR_OBSERVATION: [TIPO_NOTIFICACION.OBSERVACION_SUPERVISOR, TIPO_REFERENCIA.VINCULACION],
+  SUPERVISOR_VALIDATION: [TIPO_NOTIFICACION.VALIDACION_SUPERVISOR, TIPO_REFERENCIA.VINCULACION],
   // Evaluación del centro de práctica.
   EVALUATION_WAITING_TEMPLATE: [TIPO_NOTIFICACION.EVALUACION_SIN_PAUTA, TIPO_REFERENCIA.EVALUACION],
   EVALUATION_SUBMITTED: [TIPO_NOTIFICACION.EVALUACION_RECIBIDA, TIPO_REFERENCIA.VINCULACION],
@@ -1203,6 +1204,10 @@ export const notificacionHttp = {
       ? `/notifications/user/${usuarioId}/group/${grupoId}/unread-count`
       : `/notifications/user/${usuarioId}/unread-count`)
       .then((respuesta) => Number(respuesta.data) || 0),
+
+  /** Marca como leída una sola notificación (al abrirla con «Ver»). */
+  marcarLeida: (notificacionId) =>
+    api.put(`/notifications/${notificacionId}/read`).then(() => undefined),
 
   /** Marca como leídas todas las notificaciones, o solo las de un grupo. */
   marcarLeidas: (usuarioId, grupoId = null) =>

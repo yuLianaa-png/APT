@@ -84,7 +84,7 @@ const Login = () => {
       {/* Panel izquierdo: presentación */}
       <section className="ph-acceso__presentacion">
         <div className="ph-acceso__marca">
-          <span className="ph-navbar__sigla" aria-hidden="true">PH</span>
+          <span className="ph-navbar__sigla" aria-hidden="true" translate="no">PH</span>
           <span className="ph-acceso__marca-texto">PrácticasHub</span>
         </div>
 

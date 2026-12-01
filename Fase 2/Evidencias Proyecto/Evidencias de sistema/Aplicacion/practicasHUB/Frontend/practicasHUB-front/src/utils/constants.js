@@ -99,6 +99,7 @@ export const TIPO_NOTIFICACION = {
   // Supervisor del centro de práctica.
   SUPERVISOR_ACTUALIZADO: 'SUPERVISOR_ACTUALIZADO',
   OBSERVACION_SUPERVISOR: 'OBSERVACION_SUPERVISOR',
+  VALIDACION_SUPERVISOR: 'VALIDACION_SUPERVISOR',
   // Evaluación del centro de práctica.
   EVALUACION_SIN_PAUTA: 'EVALUACION_SIN_PAUTA',
   EVALUACION_RECIBIDA: 'EVALUACION_RECIBIDA',
@@ -309,6 +310,7 @@ export const ETIQUETAS = {
     MENSAJE_RECIBIDO: 'Nuevo mensaje',
     SUPERVISOR_ACTUALIZADO: 'Supervisor actualizado',
     OBSERVACION_SUPERVISOR: 'Observación del supervisor',
+    VALIDACION_SUPERVISOR: 'Jornadas validadas por el supervisor',
     EVALUACION_SIN_PAUTA: 'Evaluación sin pauta',
     EVALUACION_RECIBIDA: 'Evaluación del supervisor recibida',
     EVALUACION_PUBLICADA: 'Evaluación del supervisor',

@@ -115,7 +115,7 @@ const Registro = () => {
     <main className="ph-registro-contenedor">
       <aside className="ph-registro-presentacion">
         <div className="ph-registro-marca">
-          <span className="ph-navbar__sigla" aria-hidden="true">PH</span>
+          <span className="ph-navbar__sigla" aria-hidden="true" translate="no">PH</span>
           <span className="ph-registro-marca-texto">PrácticasHub</span>
         </div>
 

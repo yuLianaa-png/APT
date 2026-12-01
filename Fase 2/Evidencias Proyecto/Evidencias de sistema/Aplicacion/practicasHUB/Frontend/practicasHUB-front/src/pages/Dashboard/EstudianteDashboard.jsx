@@ -97,6 +97,8 @@ const EstudianteDashboard = () => {
       <Filtros
         resultados={visibles.length}
         total={estado.practicas.length}
+        hayFiltros={hayFiltros}
+        alLimpiar={() => { setTexto(''); setAnio(TODOS); }}
         campos={[
           {
             clave: 'texto',

@@ -225,9 +225,26 @@ export const revisar = (token, { validar = [], observar = [] } = {}) => ejecutar
       suyas.find((j) => j.id === jornadaId), 'Una de las jornadas no pertenece a este estudiante.',
     );
 
-    validar.forEach((jornadaId) => {
-      jornadaDe(jornadaId).validacion = { estado: ESTADO_VALIDACION.VALIDADA, comentario: null, revisadaEn: ahoraISO() };
+    const validadas = validar.map((jornadaId) => {
+      const jornada = jornadaDe(jornadaId);
+      jornada.validacion = { estado: ESTADO_VALIDACION.VALIDADA, comentario: null, revisadaEn: ahoraISO() };
+      return jornada;
     });
+    // Lo validado también se avisa: un solo aviso por revisión.
+    if (validadas.length > 0) {
+      const horas = String(horasDe(validadas)).replace('.', ',');
+      const cuales = validadas.length === 1 ? `la jornada del ${formatearFecha(validadas[0].fecha)}` : `${validadas.length} jornadas`;
+      const nombre = datos.usuarios.find((u) => u.id === vinculacion.estudianteId)?.nombre ?? 'un estudiante';
+      const referencia = { tipo: TIPO_REFERENCIA.VINCULACION, id: vinculacion.id };
+      notificar(datos, {
+        destinatarioId: grupo.docenteId, grupo, tipo: TIPO_NOTIFICACION.VALIDACION_SUPERVISOR,
+        mensaje: `El supervisor de ${nombre} validó ${cuales} (${horas} h).`, referencia,
+      });
+      notificar(datos, {
+        destinatarioId: vinculacion.estudianteId, grupo, tipo: TIPO_NOTIFICACION.VALIDACION_SUPERVISOR,
+        mensaje: `Tu supervisor validó ${cuales} (${horas} h).`, referencia,
+      });
+    }
     const observadas = observar.map(({ jornadaId, comentario }) => {
       const jornada = jornadaDe(jornadaId);
       const limpio = String(comentario ?? '').trim();

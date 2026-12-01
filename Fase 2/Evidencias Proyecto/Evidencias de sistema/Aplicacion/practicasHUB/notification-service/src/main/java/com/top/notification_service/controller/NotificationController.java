@@ -68,6 +68,21 @@ public class NotificationController {
         return ResponseEntity.ok(notificationService.getUnreadCount(userId));
     }
 
+    //al abrir una notificacion con "Ver": solo esa queda leida, y solo si es del usuario
+    @PutMapping("/{notificationId}/read")
+    public ResponseEntity<?> markOneAsRead(@PathVariable Long notificationId,
+                                           @RequestHeader(value = "X-User-Id", required = false) Long authenticatedUserId) {
+        if (authenticatedUserId == null) return forbidden();
+        try {
+            notificationService.markAsRead(notificationId, authenticatedUserId);
+            return ResponseEntity.ok().build();
+        } catch (SecurityException e) {
+            return forbidden();
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
+        }
+    }
+
     //click campanita
     @PutMapping("/user/{userId}/mark-read")
     public ResponseEntity<?> markAllAsRead(@PathVariable Long userId,

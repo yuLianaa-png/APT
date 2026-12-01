@@ -38,6 +38,19 @@ public class NotificationService {
         return notificationRepository.countByUserIdAndReadFalse(userId);
     }
 
+    //marca como leida la notificacion - nadie puede marcar las de otro usuario
+    public void markAsRead(Long notificationId, Long userId) {
+        Notification notification = notificationRepository.findById(notificationId)
+                .orElseThrow(() -> new IllegalArgumentException("La notificación no existe."));
+        if (!notification.getUserId().equals(userId)) {
+            throw new SecurityException("ACCESO DENEGADO: Solo puedes marcar tus propias notificaciones.");
+        }
+        if (!Boolean.TRUE.equals(notification.getRead())) {
+            notification.setRead(true);
+            notificationRepository.save(notification);
+        }
+    }
+
     public void markAllAsRead(Long userId) {
         List<Notification> unreadDocs = notificationRepository.findByUserIdAndReadFalse(userId);
 

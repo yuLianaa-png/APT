@@ -189,8 +189,15 @@ export const modoVistaPrevia = (archivoRef) => {
   if (extension === 'pdf') return 'pdf';
   if (['jpg', 'jpeg', 'png'].includes(extension)) return 'imagen';
   if (extension === 'txt') return 'texto';
+  // Word, Excel y PowerPoint se ven con el visor de Office, que necesita una dirección pública.
+  if (['doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx'].includes(extension)
+    && String(archivoRef?.url ?? '').startsWith('https://')) return 'office';
   return 'ficha';
 };
+
+/** Dirección del visor web de Office para un archivo público. */
+export const urlVisorOffice = (url) =>
+  `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(url)}`;
 
 /** Etiqueta legible del formato, para la ficha de los archivos sin vista previa. */
 export const etiquetaFormato = (archivoRef) => {

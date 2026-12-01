@@ -355,6 +355,8 @@ img { max-width: 100%; }
 }
 
 .ph-filtros__campo { flex: 1 1 180px; min-width: 0; }
+/* «Quitar filtros»: a la altura de los campos, con área táctil suficiente. */
+.ph-filtros__limpiar { align-self: flex-end; min-height: var(--ph-objetivo-min); }
 
 /* ------------------------------------------------------------------- Campo */
 
@@ -1667,3 +1669,8 @@ code {
   color: var(--ph-texto-invertido);
 }
 .ph-notas__boton--na { font-weight: var(--ph-peso-normal); }
+
+/* ---------------------------------------------------- Vista previa de archivos (ojo) */
+
+.ph-archivo-acciones { display: inline-flex; align-items: center; gap: var(--ph-esp-2); flex-wrap: wrap; }
+.ph-modal--amplio { max-width: min(960px, 100%); }

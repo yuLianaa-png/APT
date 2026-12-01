@@ -198,6 +198,8 @@ const HistorialIndividualDocente = () => {
       <Filtros
         resultados={visibles.length}
         total={estado.jornadas.length}
+        hayFiltros={hayFiltros}
+        alLimpiar={() => { setDesde(''); setHasta(''); setActividad(''); setFiltroEstado(TODOS); }}
         campos={[
           { clave: 'desde', etiqueta: 'Desde', tipo: 'date', valor: desde, alCambiar: setDesde },
           { clave: 'hasta', etiqueta: 'Hasta', tipo: 'date', valor: hasta, alCambiar: setHasta },

@@ -81,6 +81,8 @@ const EstudiantesGrupoDocente = () => {
       <Filtros
         resultados={visibles.length}
         total={estado.padron.length}
+        hayFiltros={nombre.trim() !== '' || alerta !== TODOS}
+        alLimpiar={() => { setNombre(''); setAlerta(TODOS); }}
         campos={[
           {
             clave: 'nombre',
