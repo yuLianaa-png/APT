@@ -165,3 +165,169 @@ diario (lunes a viernes, 09:00 hora de Chile) por cada grupo que tenga estudiant
 Backend: `PracticeRiskService` (reglas), `RiskAlertService` (aviso diario, `@EnableScheduling`),
 `PracticeGroup.endDate`, `PracticeLog.correctionRequestedAt`, `PUT /api/groups/{id}/end-date`, y los
 campos `lastLogDate`, `riskLevel`, `riskReasons` en el padrón.
+
+## Seguimiento de alertas y mensajes
+
+Responde a la pregunta «¿qué pasa si el estudiante no alcanza las horas y quién lo gestiona?». Todo vive en practice-service; el gateway no cambia.
+
+### 1. Aviso temprano al estudiante
+- El job diario (lunes a viernes 9:00, America/Santiago) avisa primero al **estudiante** (`RISK_REMINDER`) con sus motivos y las **horas por semana** que necesita para llegar a la meta a tiempo. No repite el aviso antes de 3 días salvo que cambie el nivel.
+- El docente solo recibe aviso (`RISK_ALERTS`) cuando hay estudiantes en **riesgo** o alertas **sin gestionar**.
+- El resumen del estudiante muestra el mismo aviso, el ritmo semanal y un enlace para escribirle al docente. La alerta por solicitudes sin responder no se le muestra, porque depende del docente.
+
+### 2. Ciclo de vida de cada alerta
+- Tablas `risk_follow_ups` y `risk_follow_up_actions`.
+- Estados: `ABIERTA` (Sin gestionar) → `EN_SEGUIMIENTO` (el docente registró algo) → `RESUELTA`.
+- Se cierra sola, con una acción `CIERRE` automática, si el estudiante vuelve a estar al día; también la puede cerrar el docente.
+- Acciones del docente: `CONTACTO`, `ACUERDO` (con fecha de compromiso opcional) y `NOTA`.
+
+### 3. Plan o prórroga
+- La vinculación guarda `custom_end_date` (fecha de término individual), `weekly_hours_commitment` y `commitment_since`.
+- La fecha individual reemplaza a la del grupo en el cálculo de riesgo.
+- Si en los últimos 7 días registró menos horas que las comprometidas, aparece la alerta «No está cumpliendo el plan acordado».
+- El estudiante recibe una notificación `FOLLOW_UP_PLAN`.
+
+### 4. Mensajes docente-estudiante
+- Tabla `practice_messages`. Solo texto, hasta 2000 caracteres, **cifrado con AES-256-GCM** (la clave es el SHA-256 de `MESSAGE_KEY`).
+- Solo participan el estudiante de la vinculación y el docente del grupo. Un grupo inactivo queda en solo lectura.
+- La notificación `MESSAGE` nunca incluye el texto.
+- Nueva sección **Mensajes** en ambos roles. El botón «Escribirle» aparece en las alertas del resumen y en el detalle del estudiante.
+
+### Endpoints nuevos (`/api/enrollments`)
+| Método | Ruta | Rol |
+|---|---|---|
+| GET | `/{id}/follow-up` | PROFESOR |
+| POST | `/{id}/follow-up/actions` `{type, note, commitmentDate}` | PROFESOR |
+| PUT | `/{id}/follow-up/resolve` `{note}` | PROFESOR |
+| PUT | `/{id}/plan` `{endDate, weeklyHours, note}` | PROFESOR |
+| GET / POST | `/{id}/messages` `{content}` | participante |
+| GET | `/group/{groupId}/conversations` | PROFESOR |
+
+### Variable de entorno nueva
+`MESSAGE_KEY`: va en `.env` en local y en el grupo `practicashub-secretos` en Render (el Blueprint la genera). Si se cambia, los mensajes antiguos ya no se pueden leer.
+
+## Supervisor del centro de práctica (etapa 1: validación de horas)
+
+El supervisor de la empresa valida las jornadas desde un enlace que le llega por correo. **No necesita cuenta.** La validación es un respaldo: las horas cuentan igual para la meta.
+
+### Flujo
+1. El estudiante registra a su supervisor en *Datos de la práctica* (nombre, cargo, empresa y correo). El docente puede corregir estos datos y recibe un aviso cuando el estudiante los cambia.
+2. Cada lunes a las 9:30 (America/Santiago), cada supervisor con jornadas pendientes recibe un correo con su enlace. No se le repite el correo si se le envió uno hace menos de 6 días.
+3. Desde el enlace (`/supervisor/:token`), el supervisor valida u observa cada jornada. Las observaciones deben tener un comentario de 5 a 500 caracteres. El docente y el estudiante reciben una notificación, que no incluye el comentario.
+4. En el detalle del estudiante, el docente tiene **Enviar correo ahora** y **Copiar enlace**. Este último sirve para mandar el enlace por WhatsApp o por su propio correo si el de Brevo cae en spam.
+5. Si el estudiante corrige una jornada, esta vuelve a quedar pendiente para el supervisor.
+
+### Seguridad del enlace
+- El token tiene 256 bits aleatorios. En la tabla `supervisor_access_tokens` solo se guarda su hash SHA-256.
+- Vence a los 7 días y sirve para una sola vinculación.
+- Deja de servir si cambia el correo del supervisor.
+- Si la práctica está inactiva, el enlace solo permite consultar.
+- El supervisor no puede ser el estudiante ni el docente: se compara su correo con el de ellos.
+- El gateway deja pasar `/api/public/**` sin JWT y **borra** `X-User-Id` / `X-User-Role` de esas peticiones.
+
+### Endpoints nuevos
+| Método | Ruta | Quién |
+|---|---|---|
+| GET / PUT | `/api/enrollments/{id}/supervisor` `{name, position, email, company}` | estudiante de la vinculación o docente del grupo |
+| POST | `/api/enrollments/{id}/supervisor/link` | docente |
+| POST | `/api/enrollments/{id}/supervisor/send` | docente |
+| GET | `/api/public/supervisor/{token}` | supervisor (token) |
+| POST | `/api/public/supervisor/{token}/logs` `{validate: [logId], observe: [{logId, comment}]}` | supervisor (token) |
+| POST | `/internal/emails` (notification-service) | solo entre microservicios |
+
+### Correo (Brevo)
+- notification-service envía los correos por la **API HTTP** de Brevo, no por SMTP, porque Render bloquea los puertos SMTP en el plan gratis.
+- Sin `BREVO_API_KEY` el correo no se envía: se muestra en la consola junto con el enlace, para poder probar el flujo en local.
+- Al no tener dominio propio, Brevo cambia el remitente y los correos pueden caer en spam. Por eso existe *Copiar enlace*.
+
+### Variables nuevas
+| Variable | Servicio | Valor |
+|---|---|---|
+| `BREVO_API_KEY` | notification-service | Brevo → SMTP & API → API Keys |
+| `EMAIL_FROM` | notification-service | remitente verificado en Brevo |
+| `FRONTEND_URL` | practice-service | `https://practicashub-front.onrender.com` (en local, `http://localhost:5173`) |
+
+En Render, `BREVO_API_KEY` y `EMAIL_FROM` van en el grupo nuevo `practicashub-correo` (se ingresan a mano), y `FRONTEND_URL` ya viene en `render.yaml`.
+
+## Evaluación del centro de práctica (etapa 2: pautas)
+
+El docente configura, en la sección **Evaluación** de su grupo, cuántas veces evalúa el supervisor y con qué pauta. El envío al supervisor y el formulario que este llena corresponden a la etapa 3.
+
+### Configuración
+| Modo | Pautas que se piden |
+|---|---|
+| `UNA_INTERMEDIA` | `INTERMEDIA` (al 50 % de las horas) |
+| `UNA_FINAL` | `FINAL` (al 100 %), como en Duoc |
+| `DOS_MISMA` | `AMBAS` (la misma pauta para el 50 % y el 100 %) |
+| `DOS_DISTINTAS` | `INTERMEDIA` y `FINAL`, cada una se publica cuando el docente quiera |
+
+El modo deja de poder cambiarse cuando ya se envió alguna evaluación (pauta `locked`).
+
+### Pauta
+- **Secciones** (máximo 10), cada una con «cuenta para la nota final».
+- **Criterios** (máximo 40):
+  - `NOTA`: de 1 a 7, puede admitir «No aplica».
+  - `CALCULADO`: promedio de otra sección; no se permiten cadenas de calculados.
+  - `ACTIVIDADES`: el supervisor escribe entre el mínimo (1 por defecto) y 30.
+  - `TEXTO`: respuesta abierta, sin nota.
+- **Ponderaciones** opcionales: en una sección, todos los criterios con nota o ninguno, y deben sumar 100 %.
+- **Nota final**: promedio de las secciones finales. Cada sección se calcula ponderada o como promedio simple, donde cada actividad cuenta como un criterio. «No aplica» no cuenta. Escala 1,0 a 7,0.
+- **Estados**: `BORRADOR` → `PUBLICADA`. Si la publicada ya se usó, al publicar otra pasa a `REEMPLAZADA` y se conserva. Si no se usó, se reemplaza.
+- Las reglas están en `EvaluationTemplateService` (backend) y en `utils/pauta.js` (front). Si se cambia una, hay que cambiar la otra.
+
+### Lectura de plantillas (document-service)
+- `POST /api/documents/evaluation-templates/parse` (multipart `file`, solo docentes): devuelve un **borrador** con advertencias. **El archivo no se guarda.**
+- **Formatos**: Excel `.xlsx`, Word `.docx` y PDF con texto, hasta 5 MB. Se revisa el contenido real del archivo, no solo la extensión.
+- Un PDF sin texto se rechaza («parece escaneado»). `.xls` y `.doc` se rechazan.
+- **Qué detecta**:
+  - la tabla de notas (columnas 1 a 7, 1 a 10 o conceptos);
+  - los criterios hasta la fila «Calificación / Promedio / Total»;
+  - las filas vacías dentro de la tabla, que pasan a ser la lista de actividades;
+  - los criterios calculados (texto «autocompleta» o una fórmula que apunta al resultado de otra tabla);
+  - las instrucciones (el texto largo antes de la primera tabla);
+  - la columna de ponderación;
+  - los campos «Observaciones / Comentarios».
+- Los datos de identificación (nombre, RUT, empresa, firma) se ignoran.
+- Dependencias nuevas: `poi-ooxml` 5.4.1 y `pdfbox` 3.0.5.
+
+### Endpoints (practice-service, docente dueño del grupo)
+| Método | Ruta |
+|---|---|
+| GET | `/api/groups/{groupId}/evaluation` |
+| PUT | `/api/groups/{groupId}/evaluation/mode` `{mode}` |
+| PUT | `/api/groups/{groupId}/evaluation/templates/{slot}` (guarda el borrador) |
+| POST | `/api/groups/{groupId}/evaluation/templates/{slot}/publish` |
+| DELETE | `/api/groups/{groupId}/evaluation/templates/{slot}/draft` |
+
+Tablas nuevas: `evaluation_templates`, `evaluation_template_sections` y `evaluation_template_items`. Columna nueva: `practice_group.evaluation_mode`.
+
+## Evaluación del supervisor (etapa 3: envío, respuestas y publicación)
+
+### Flujo
+1. **Envío automático:** de lunes a viernes a las 9:45 (America/Santiago), cada estudiante que llegó al 50 % o al 100 % de la meta de horas, según el modo del grupo, genera una evaluación y su supervisor recibe un correo con el enlace `/supervisor/evaluacion/:token`. Si la pauta de ese momento no está publicada, la evaluación queda en `ESPERANDO_PAUTA` y el docente recibe un aviso. Al publicar la pauta, las evaluaciones que esperaban se envían de inmediato.
+2. **Recordatorios:** si el supervisor no responde, recibe un recordatorio a los 5 días, como máximo 2. Cada correo trae un enlace nuevo que vence a los 7 días.
+3. **Formulario del supervisor:** pide notas de 1 a 7, «No aplica» solo donde la pauta lo permite, las actividades (descripción y nota, entre el mínimo y 30) y las respuestas abiertas. Los criterios calculados y la nota se calculan en vivo. **No se puede enviar con campos vacíos**: se revisa en el navegador y en el servidor. Una vez enviada, la evaluación ya no se puede modificar.
+4. **Docente:** en el detalle del estudiante ve el estado y la nota de cada evaluación, y tiene *Enviar evaluación ahora*, *Copiar enlace*, *Ver detalle* y *Publicar al estudiante*. En la sección Evaluación tiene la *Vista previa* de cada pauta y el botón para publicar todas las respondidas de un momento.
+5. **Estudiante:** no ve nada hasta que el docente publica. Entonces recibe una notificación y la evaluación aparece en el resumen de su práctica.
+
+Al enviar la primera evaluación, la pauta queda **bloqueada**: un cambio posterior crea otra versión, y las evaluaciones ya enviadas conservan la suya.
+
+### Nota
+- La misma regla está en `EvaluationGradeCalculator` (Java) y en `calcularNota` de `utils/pauta.js` (front).
+- Con la pauta de Duoc, la nota es el promedio de la sección 5: la nota de «Realiza las tareas…», el promedio de la sección 6 y cada actividad.
+- Se redondea a un decimal.
+
+### Endpoints
+| Método | Ruta | Quién |
+|---|---|---|
+| GET | `/api/enrollments/{id}/evaluations` | docente (todos los momentos) o estudiante (solo las publicadas) |
+| POST | `/api/enrollments/{id}/evaluations/{INTERMEDIA\|FINAL}/send` | docente |
+| POST | `/api/enrollments/{id}/evaluations/{momento}/link` | docente |
+| POST | `/api/enrollments/{id}/evaluations/{momento}/publish` | docente |
+| GET | `/api/groups/{groupId}/evaluation/results` | docente |
+| POST | `/api/groups/{groupId}/evaluation/results/{momento}/publish` | docente |
+| GET / POST | `/api/public/evaluation/{token}` | supervisor (token) |
+
+Tablas nuevas: `supervisor_evaluations` y `evaluation_answers`. Columna nueva: `supervisor_access_tokens.evaluation_id`.
+
+En el modo simulado del front no hay tarea diaria: la evaluación se envía con «Enviar evaluación ahora» y el enlace aparece en la consola del navegador.

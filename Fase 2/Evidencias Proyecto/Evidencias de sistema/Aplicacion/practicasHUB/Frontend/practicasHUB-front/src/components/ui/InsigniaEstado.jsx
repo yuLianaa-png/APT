@@ -1,8 +1,12 @@
 import {
   ESTADO_ENTREGA,
+  ESTADO_EVALUACION,
   ESTADO_GRUPO,
   ESTADO_JORNADA,
+  ESTADO_PAUTA,
+  ESTADO_SEGUIMIENTO,
   ESTADO_SOLICITUD,
+  ESTADO_VALIDACION,
   ETIQUETAS,
   NIVEL_RIESGO,
   TIPO_DOCUMENTO,
@@ -43,6 +47,26 @@ const TONOS = {
     [NIVEL_RIESGO.ATENCION]: 'espera',
     [NIVEL_RIESGO.RIESGO]: 'error',
   },
+  // Qué hizo el docente con la alerta.
+  seguimiento: {
+    [ESTADO_SEGUIMIENTO.ABIERTA]: 'espera',
+    [ESTADO_SEGUIMIENTO.EN_SEGUIMIENTO]: 'info',
+    [ESTADO_SEGUIMIENTO.RESUELTA]: 'exito',
+  },
+  // Revisión del supervisor del centro de práctica.
+  validacion: {
+    [ESTADO_VALIDACION.VALIDADA]: 'exito',
+    [ESTADO_VALIDACION.OBSERVADA]: 'espera',
+  },
+  pauta: {
+    [ESTADO_PAUTA.BORRADOR]: 'espera',
+    [ESTADO_PAUTA.PUBLICADA]: 'exito',
+  },
+  evaluacion: {
+    [ESTADO_EVALUACION.ESPERANDO_PAUTA]: 'espera',
+    [ESTADO_EVALUACION.ENVIADA]: 'info',
+    [ESTADO_EVALUACION.RESPONDIDA]: 'exito',
+  },
 };
 
 const CLAVES_ETIQUETA = {
@@ -52,10 +76,14 @@ const CLAVES_ETIQUETA = {
   entrega: 'ESTADO_ENTREGA',
   documento: 'TIPO_DOCUMENTO',
   riesgo: 'NIVEL_RIESGO',
+  seguimiento: 'ESTADO_SEGUIMIENTO',
+  validacion: 'ESTADO_VALIDACION',
+  pauta: 'ESTADO_PAUTA',
+  evaluacion: 'ESTADO_EVALUACION',
 };
 
 /**
- * @param {'grupo'|'jornada'|'solicitud'|'entrega'|'documento'|'riesgo'} tipo
+ * @param {'grupo'|'jornada'|'solicitud'|'entrega'|'documento'|'riesgo'|'seguimiento'|'validacion'|'pauta'|'evaluacion'} tipo
  * @param {string} estado valor del enum correspondiente
  * @param {string} [prefijo] texto antes de la etiqueta, p. ej. «Solicitud»
  */

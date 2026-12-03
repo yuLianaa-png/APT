@@ -25,12 +25,8 @@ const NotificacionesGenerales = () => {
 
     notificacionService.generales(usuario.id)
       .then((avisos) => {
+        // No se marcan como leídas al abrir la página: cada una se marca al pulsar «Ver».
         if (vigente) setEstado({ avisos, cargando: false, error: null });
-        // Ya las vio: se marcan como leídas y el contador del menú vuelve a cero.
-        // La lista conserva `leida: false` hasta recargar, para señalar cuáles eran nuevas.
-        notificacionService.marcarLeidas(usuario.id)
-          .then(avisarNotificacionesLeidas)
-          .catch(() => {});
       })
       .catch((fallo) => {
         if (vigente) {
@@ -54,9 +50,29 @@ const NotificacionesGenerales = () => {
    * notificación no trae —su referencia es a la jornada—, así que se resuelve aquí antes
    * de navegar. Si la jornada ya no existe, se dice en lugar de llevar a una ruta rota.
    */
+  /** Deja una o todas las notificaciones como leídas en pantalla y en el contador del menú. */
+  const marcarEnPantalla = (soloId = null) => {
+    setEstado((previo) => ({
+      ...previo,
+      avisos: previo.avisos.map((a) => (soloId === null || a.id === soloId ? { ...a, leida: true } : a)),
+    }));
+    avisarNotificacionesLeidas();
+  };
+
+  const marcarTodas = () => {
+    notificacionService.marcarLeidas(usuario.id)
+      .then(() => marcarEnPantalla())
+      .catch(() => setError('No se pudieron marcar las notificaciones como leídas.'));
+  };
+
   const abrir = async (aviso) => {
     setAbriendo(aviso.id);
     setError(null);
+
+    // Solo la que se abre queda leída; si falla, igual se navega.
+    if (!aviso.leida) {
+      await notificacionService.marcarLeida(aviso.id).then(() => marcarEnPantalla(aviso.id)).catch(() => {});
+    }
 
     try {
       let extras = {};
@@ -118,6 +134,7 @@ const NotificacionesGenerales = () => {
         mostrarGrupo
         abriendo={abriendo}
         alVer={abrir}
+        alMarcarTodas={marcarTodas}
         vacio={(
           <EstadoVacio titulo="No tienes novedades">
             {esDocente

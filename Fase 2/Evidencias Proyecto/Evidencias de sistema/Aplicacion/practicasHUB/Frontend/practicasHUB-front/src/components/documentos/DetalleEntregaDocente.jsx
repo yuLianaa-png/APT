@@ -88,6 +88,7 @@ const DetalleEntregaDocente = ({
 
         <div className="ph-fila">
           <DescargarArchivo
+            conVistaPrevia={false}
             archivo={ultima?.archivo}
             etiqueta="Descargar la entrega"
             tamano="normal"

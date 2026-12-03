@@ -5,7 +5,9 @@ import lombok.NoArgsConstructor;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @AllArgsConstructor
 @NoArgsConstructor
@@ -27,4 +29,10 @@ public class StudentEnrollmentDTO {
     private int pendingRequests;
     private LocalDateTime groupCreationDate;
     private String professorName;
+    private String riskLevel;
+    private List<String> riskReasons;
+    private Double requiredWeeklyHours;
+    private LocalDate endDate;
+    private Double weeklyHoursCommitment;
+    private long unreadMessages;
 }

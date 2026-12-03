@@ -81,6 +81,8 @@ const EstudiantesGrupoDocente = () => {
       <Filtros
         resultados={visibles.length}
         total={estado.padron.length}
+        hayFiltros={nombre.trim() !== '' || alerta !== TODOS}
+        alLimpiar={() => { setNombre(''); setAlerta(TODOS); }}
         campos={[
           {
             clave: 'nombre',
@@ -114,6 +116,9 @@ const EstudiantesGrupoDocente = () => {
             return (
               <span className="ph-celda-principal">
                 <InsigniaEstado tipo="riesgo" estado={riesgo.nivel} />
+                {fila.seguimiento?.estado && riesgo.nivel !== NIVEL_RIESGO.SIN_ALERTA && (
+                  <InsigniaEstado tipo="seguimiento" estado={fila.seguimiento.estado} />
+                )}
                 {riesgo.motivos.length > 0 && (
                   <span className="ph-campo__ayuda">{riesgo.motivos.join(' ')}</span>
                 )}

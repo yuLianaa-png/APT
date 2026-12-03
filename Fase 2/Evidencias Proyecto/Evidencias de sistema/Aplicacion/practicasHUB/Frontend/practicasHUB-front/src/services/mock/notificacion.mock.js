@@ -66,6 +66,14 @@ export const marcarLeidas = (usuarioId, grupoId = null) => {
   return responder(undefined);
 };
 
+export const marcarLeida = (notificacionId) => {
+  transaccion((datos) => {
+    const notificacion = datos.notificaciones.find((n) => n.id === notificacionId);
+    if (notificacion) notificacion.leida = true;
+  });
+  return responder(undefined);
+};
+
 export const notificacionMock = {
-  generales, delGrupo, totalDelUsuario, noLeidas, marcarLeidas,
+  generales, delGrupo, totalDelUsuario, noLeidas, marcarLeidas, marcarLeida,
 };

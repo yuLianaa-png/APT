@@ -1,7 +1,8 @@
-import { useId, useRef, useState } from 'react';
-import { Boton } from '../ui';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Boton, Modal } from '../ui';
 import { LIMITES_ARCHIVO } from '../../utils/constants';
-import { formatearTamano, validarArchivo } from '../../utils/archivos';
+import { extensionDe, formatearTamano, validarArchivo } from '../../utils/archivos';
+import VistaPrevia from './VistaPrevia';
 
 
 const CampoArchivo = ({
@@ -19,6 +20,22 @@ const CampoArchivo = ({
   const idError = `${idCampo}-error`;
   const entrada = useRef(null);
   const [error, setError] = useState(null);
+  // Vista previa del archivo elegido, antes de subirlo: una URL local que se libera al cerrar.
+  const [previa, setPrevia] = useState(null);
+
+  useEffect(() => () => { if (previa) URL.revokeObjectURL(previa.url); }, [previa]);
+
+  const verArchivo = () => {
+    const archivo = valor?._archivo ?? valor;
+    if (typeof Blob === 'undefined' || !(archivo instanceof Blob)) return;
+    const nombre = archivo.name ?? valor.nombre ?? 'archivo';
+    setPrevia({
+      nombre,
+      extension: extensionDe(nombre),
+      tamanoBytes: archivo.size ?? 0,
+      url: URL.createObjectURL(archivo),
+    });
+  };
 
   const mensajeError = errorExterno ?? error;
 
@@ -72,16 +89,26 @@ const CampoArchivo = ({
               {formatearTamano(valor.size ?? valor.tamanoBytes)}
             </span>
           </span>
-          <Boton
-            variante="secundario"
-            tamano="pequeno"
-            bloqueado={bloqueado}
-            motivoBloqueo={motivoBloqueo}
-            mostrarMotivo={false}
-            onClick={quitar}
-          >
-            Quitar
-          </Boton>
+          <span className="ph-archivo-acciones">
+            <Boton variante="tenue" tamano="pequeno" onClick={verArchivo}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+              Ver
+              <span className="ph-solo-lectores">{` ${valor.name ?? valor.nombre}`}</span>
+            </Boton>
+            <Boton
+              variante="secundario"
+              tamano="pequeno"
+              bloqueado={bloqueado}
+              motivoBloqueo={motivoBloqueo}
+              mostrarMotivo={false}
+              onClick={quitar}
+            >
+              Quitar
+            </Boton>
+          </span>
         </div>
       ) : (
         <>
@@ -106,6 +133,17 @@ const CampoArchivo = ({
       <span id={idAyuda} className="ph-campo__ayuda">
         {ayuda ?? `Hasta 40 MB. Se admiten ${LIMITES_ARCHIVO.EXTENSIONES.join(', ')}.`}
       </span>
+
+      {previa && (
+        <Modal
+          titulo="Vista previa antes de subir"
+          apoyo={previa.nombre}
+          alCerrar={() => setPrevia(null)}
+          amplio
+        >
+          <VistaPrevia archivo={previa} alto={520} conDescarga={false} />
+        </Modal>
+      )}
 
       {mensajeError && (
         <span id={idError} className="ph-campo__error" role="alert">

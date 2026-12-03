@@ -28,8 +28,18 @@ public class PracticeGroupService {
     private NotificationClient notificationClient;
     @Autowired
     private AuthClient authClient;
+    @Autowired
+    private RiskFollowUpService followUpService;
+    @Autowired
+    private PracticeMessageService messageService;
+    @Autowired
+    private SupervisorService supervisorService;
+    @Autowired
+    private EvaluationTemplateService evaluationTemplateService;
+    @Autowired
+    private SupervisorEvaluationService evaluationService;
 
-    //nombre de un usuario; si auth-service no responde queda vacio y no se rompe nada
+    //nombre de un usuario - si auth-service no responde queda vacio y no se rompe nada
     public String userName(Long userId) {
         try {
             return authClient.getUserById(userId).getName();
@@ -44,7 +54,7 @@ public class PracticeGroupService {
         return group;
     }
 
-    //todos los grupos de un docente: su nombre se busca una sola vez
+    //todos los grupos de un docente. su nombre se busca una sola vez
     public List<PracticeGroup> withProfessorName(List<PracticeGroup> groups) {
         if (groups.isEmpty()) return groups;
         String name = userName(groups.get(0).getIdProfessor());
@@ -191,8 +201,14 @@ public class PracticeGroupService {
         List<PracticeEnrollment> enrollments = enrollmentRepository.findByPracticeGroupId(groupId);
         for (PracticeEnrollment enrollment : enrollments) {
             logRepository.deleteAll(logRepository.findByIdEnrollment(enrollment.getEnrollmentId()));
+            //tambien se borran sus mensajes y el seguimiento de sus alertas
+            messageService.deleteByEnrollment(enrollment.getEnrollmentId());
+            followUpService.deleteByEnrollment(enrollment.getEnrollmentId());
+            supervisorService.deleteByEnrollment(enrollment.getEnrollmentId());
+            evaluationService.deleteByEnrollment(enrollment.getEnrollmentId());
         }
         enrollmentRepository.deleteAll(enrollments);
+        evaluationTemplateService.deleteByGroup(groupId);
 
         practiceGroupRepository.delete(group);
     }

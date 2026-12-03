@@ -5,6 +5,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @NoArgsConstructor
@@ -12,7 +13,10 @@ import java.util.List;
 @Getter
 @Setter
 public class RiskDTO {
-    //SIN_ALERTA, ATENCION o RIESGO
     private String level;
     private List<String> reasons;
+    private String studentLevel;
+    private List<String> studentReasons;
+    private Double requiredWeeklyHours;
+    private LocalDate endDate;
 }

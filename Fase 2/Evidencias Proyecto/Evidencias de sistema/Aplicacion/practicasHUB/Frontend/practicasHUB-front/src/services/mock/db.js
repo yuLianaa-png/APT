@@ -27,6 +27,16 @@ const COLECCIONES = [
   'entregas',
   'notificaciones',
   'archivos',
+  // Seguimiento de alertas y mensajes docente-estudiante.
+  'seguimientos',
+  'accionesSeguimiento',
+  'mensajes',
+  // Enlaces del supervisor del centro de práctica.
+  'enlacesSupervisor',
+  // Pautas de evaluación del centro de práctica.
+  'pautas',
+  // Evaluaciones del supervisor (con sus respuestas dentro).
+  'evaluaciones',
 ];
 
 const vacio = () => COLECCIONES.reduce((acc, nombre) => ({ ...acc, [nombre]: [] }), {});

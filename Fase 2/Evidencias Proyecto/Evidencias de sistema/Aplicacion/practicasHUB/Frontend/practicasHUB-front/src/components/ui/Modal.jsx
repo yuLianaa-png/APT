@@ -19,6 +19,7 @@ const Modal = ({
   alCerrar,
   cerrarAlPulsarFuera = true,
   etiquetaCerrar = 'Cerrar',
+  amplio = false,
 }) => {
   const idTitulo = useId();
   const caja = useRef(null);
@@ -82,7 +83,7 @@ const Modal = ({
       */}
       <div
         ref={caja}
-        className="ph-modal"
+        className={amplio ? 'ph-modal ph-modal--amplio' : 'ph-modal'}
         role="dialog"
         aria-modal="true"
         aria-labelledby={idTitulo}

@@ -24,7 +24,11 @@ public class GroupStudentDTO {
     private int pendingRequests;
     private int enabledCorrections;
     private LocalDate lastLogDate;
-    //alertas: SIN_ALERTA, ATENCION o RIESGO, y los motivos en texto
     private String riskLevel;
     private List<String> riskReasons;
+    private Double requiredWeeklyHours;
+    private String followUpStatus;
+    private LocalDate customEndDate;
+    private Double weeklyHoursCommitment;
+    private long unreadMessages;
 }

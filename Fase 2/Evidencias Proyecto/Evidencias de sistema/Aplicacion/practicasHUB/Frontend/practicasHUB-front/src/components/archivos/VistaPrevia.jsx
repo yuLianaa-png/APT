@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Aviso } from '../ui';
 import DescargarArchivo from './DescargarArchivo';
-import { etiquetaFormato, formatearTamano, modoVistaPrevia } from '../../utils/archivos';
+import {
+  etiquetaFormato, formatearTamano, modoVistaPrevia, urlVisorOffice,
+} from '../../utils/archivos';
 
 /**
  * Vista previa de un archivo.
@@ -13,7 +15,8 @@ import { etiquetaFormato, formatearTamano, modoVistaPrevia } from '../../utils/a
  *   PDF            -> incrustado
  *   JPG, PNG       -> imagen
  *   TXT            -> texto en línea
- *   Office         -> ficha con nombre, formato, tamaño y Descargar
+ *   Office         -> visor web de Office (necesita la URL pública del archivo)
+ *   otros, o sin URL pública -> ficha con nombre, formato y Descargar
  *
  * La ficha no es un error ni un hueco: es la vista previa de ese formato. Por eso el
  * bloque se ve igual de acabado en los dos casos, y la acción de descargar está siempre.
@@ -50,7 +53,8 @@ const VistaTexto = ({ archivo }) => {
   return <pre className="ph-vista-previa__texto">{estado.texto}</pre>;
 };
 
-const VistaPrevia = ({ archivo, alto = 440 }) => {
+// `conDescarga={false}` para un archivo que todavía no se sube (se ve desde el computador).
+const VistaPrevia = ({ archivo, alto = 440, conDescarga = true }) => {
   if (!archivo) return null;
 
   const modo = archivo.url ? modoVistaPrevia(archivo) : 'ficha';
@@ -61,10 +65,13 @@ const VistaPrevia = ({ archivo, alto = 440 }) => {
         <span className="ph-vista-previa__datos">
           <strong>{archivo.nombre}</strong>
           <span className="ph-campo__ayuda">
-            {`${etiquetaFormato(archivo)} · ${formatearTamano(archivo.tamanoBytes)}`}
+            {/* El backend no guarda el tamaño: si no se conoce, no se muestra «0 B». */}
+            {archivo.tamanoBytes > 0
+              ? `${etiquetaFormato(archivo)} · ${formatearTamano(archivo.tamanoBytes)}`
+              : etiquetaFormato(archivo)}
           </span>
         </span>
-        <DescargarArchivo archivo={archivo} />
+        {conDescarga && <DescargarArchivo archivo={archivo} conVistaPrevia={false} />}
       </div>
 
       <div className="ph-vista-previa__lienzo">
@@ -94,15 +101,28 @@ const VistaPrevia = ({ archivo, alto = 440 }) => {
 
         {modo === 'texto' && <VistaTexto archivo={archivo} />}
 
+        {modo === 'office' && (
+          <iframe
+            className="ph-vista-previa__marco"
+            src={urlVisorOffice(archivo.url)}
+            style={{ height: alto }}
+            title={`Vista previa de ${archivo.nombre}`}
+          />
+        )}
+
         {modo === 'ficha' && (
           <div className="ph-vista-previa__ficha">
             <p className="ph-estado__titulo">{etiquetaFormato(archivo)}</p>
             <p className="ph-estado__apoyo">
-              {archivo.url
-                ? 'Los documentos de Office no se pueden mostrar dentro del navegador. Descárgalo para revisarlo.'
+              {!conDescarga
+                ? 'Este formato no se puede mostrar antes de subirlo. Los documentos de Word, Excel y PowerPoint se pueden ver con «Ver» una vez publicados.'
+                : archivo.url
+                ? 'Este formato no se puede mostrar dentro del navegador. Descárgalo para revisarlo.'
                 : 'El contenido de este archivo no está disponible tras recargar la página; es una limitación de los datos simulados.'}
             </p>
-            <DescargarArchivo archivo={archivo} etiqueta="Descargar para revisar" tamano="normal" />
+            {conDescarga && (
+              <DescargarArchivo archivo={archivo} etiqueta="Descargar para revisar" tamano="normal" conVistaPrevia={false} />
+            )}
           </div>
         )}
       </div>

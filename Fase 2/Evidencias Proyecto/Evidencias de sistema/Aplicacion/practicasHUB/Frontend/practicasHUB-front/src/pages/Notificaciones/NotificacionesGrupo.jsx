@@ -24,11 +24,8 @@ const NotificacionesGrupo = () => {
 
     notificacionService.delGrupo(usuario.id, grupo.id)
       .then((avisos) => {
+        // No se marcan como leídas al abrir la página: cada una se marca al pulsar «Ver».
         if (vigente) setEstado({ avisos, cargando: false, error: null });
-        // Solo se marcan como leídas las de este grupo.
-        notificacionService.marcarLeidas(usuario.id, grupo.id)
-          .then(avisarNotificacionesLeidas)
-          .catch(() => {});
       })
       .catch((fallo) => {
         if (vigente) {
@@ -46,9 +43,29 @@ const NotificacionesGrupo = () => {
   useEffect(() => cargar(), [cargar]);
 
   /** Desde aquí `Ver` abre el elemento **en el contexto actual**: ya se está en el grupo. */
+  /** Deja una o todas las notificaciones como leídas en pantalla y en el contador del menú. */
+  const marcarEnPantalla = (soloId = null) => {
+    setEstado((previo) => ({
+      ...previo,
+      avisos: previo.avisos.map((a) => (soloId === null || a.id === soloId ? { ...a, leida: true } : a)),
+    }));
+    avisarNotificacionesLeidas();
+  };
+
+  const marcarTodas = () => {
+    notificacionService.marcarLeidas(usuario.id, grupo.id)
+      .then(() => marcarEnPantalla())
+      .catch(() => setError('No se pudieron marcar las notificaciones como leídas.'));
+  };
+
   const abrir = async (aviso) => {
     setAbriendo(aviso.id);
     setError(null);
+
+    // Solo la que se abre queda leída; si falla, igual se navega.
+    if (!aviso.leida) {
+      await notificacionService.marcarLeida(aviso.id).then(() => marcarEnPantalla(aviso.id)).catch(() => {});
+    }
 
     try {
       let extras = {};
@@ -90,6 +107,7 @@ const NotificacionesGrupo = () => {
         notificaciones={estado.avisos}
         abriendo={abriendo}
         alVer={abrir}
+        alMarcarTodas={marcarTodas}
         vacio={(
           <EstadoVacio titulo="Sin novedades en esta práctica">
             {`Nada ha cambiado en ${grupo.nombre} desde tu punto de vista.`}

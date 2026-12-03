@@ -18,7 +18,7 @@
  *
  * Mapa de rutas usadas (todas relativas a VITE_API_URL, por omisión http://localhost:8080/api):
  *   auth-service         /auth/login, /auth/register, /users/{id}
- *   practice-service     /groups/*, /enrollments/*, /logs/*
+ *   practice-service     /groups/*, /enrollments/*, /logs/* (incluye seguimiento y mensajes)
  *   document-service     /documents/*
  *   notification-service /notifications/*
  */
@@ -29,7 +29,9 @@ import {
   ESTADO_ENTREGA,
   ESTADO_GRUPO,
   ESTADO_JORNADA,
+  ESTADO_SEGUIMIENTO,
   ESTADO_SOLICITUD,
+  ESTADO_VALIDACION,
   NIVEL_RIESGO,
   ROLES,
   STORAGE_KEYS,
@@ -40,6 +42,8 @@ import {
 import { anioDelGrupo, esFechaFutura, formatearFecha } from '../../utils/fechas';
 import { avanceMeta, validarDuracion } from '../../utils/horas';
 import { validarArchivo } from '../../utils/archivos';
+import { validarPlantilla } from '../../utils/pauta';
+import { conVersionVigente } from '../../utils/entregas';
 
 /* ------------------------------------------------------------------ utilidades */
 
@@ -195,6 +199,8 @@ const riesgoDe = (fila) => ({
   motivos: fila.riskReasons ?? [],
 });
 
+const numeroONulo = (valor) => (valor === null || valor === undefined ? null : Number(valor));
+
 /** Padrón del grupo tal como lo da el backend (solo docente). */
 const padronCrudo = (grupoId) =>
   api.get(`/enrollments/group/${grupoId}/students`).then(datos);
@@ -282,6 +288,14 @@ export const grupoHttp = {
         ultimaJornada: fila.lastLogDate ?? null,
         // Semáforo calculado en el backend (PracticeRiskService).
         riesgo: riesgoDe(fila),
+        ritmoSemanal: numeroONulo(fila.requiredWeeklyHours),
+        // Qué hizo el docente con la alerta (RiskFollowUpService); null si nunca tuvo una.
+        seguimiento: { estado: ESTADO_SEGUIMIENTO[fila.followUpStatus] ?? null },
+        plan: {
+          fechaTermino: fila.customEndDate ?? null,
+          horasSemanales: numeroONulo(fila.weeklyHoursCommitment),
+        },
+        mensajesNoLeidos: Number(fila.unreadMessages) || 0,
     }));
 
     return filas.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
@@ -304,6 +318,8 @@ export const grupoHttp = {
           vinculacionId: id(fila.enrollmentId),
           nombre: fila.studentName || 'Estudiante',
           riesgo: riesgoDe(fila),
+          seguimiento: { estado: ESTADO_SEGUIMIENTO[fila.followUpStatus] ?? null },
+          mensajesNoLeidos: Number(fila.unreadMessages) || 0,
         }))
         .filter((fila) => fila.riesgo.nivel !== NIVEL_RIESGO.SIN_ALERTA)
         .sort((a, b) => (a.riesgo.nivel === b.riesgo.nivel ? 0 : a.riesgo.nivel === NIVEL_RIESGO.RIESGO ? -1 : 1)),
@@ -316,12 +332,17 @@ export const grupoHttp = {
 
   /** Indicadores del resumen del estudiante dentro de un grupo (§4.5). */
   resumenEstudiante: async (grupoId, estudianteId) => {
-    const [indicadoresJornadas, tarjetas] = await Promise.all([
+    const [indicadoresJornadas, tarjetas, inscripcion] = await Promise.all([
       jornadaHttp.indicadores(estudianteId, grupoId),
       documentoHttp.listarParaEstudiante(grupoId, estudianteId),
+      buscarInscripcion((v) => id(v.practiceGroupId) === id(grupoId)),
     ]);
 
     return {
+      vinculacionId: id(inscripcion?.enrollmentId),
+      // Lo que el estudiante necesita para ponerse al día (sin las alertas del docente).
+      alerta: alertaDelEstudiante(inscripcion),
+      mensajesNoLeidos: Number(inscripcion?.unreadMessages) || 0,
       ...avanceMeta(indicadoresJornadas.horasRegistradas, indicadoresJornadas.metaMinimaHoras),
       totalJornadas: indicadoresJornadas.totalJornadas,
       solicitudesPendientes: indicadoresJornadas.solicitudesPendientes,
@@ -344,6 +365,15 @@ const mapearVinculacion = (inscripcion) => ({
   grupoId: id(inscripcion.practiceGroupId),
   estudianteId: id(usuarioActual()?.id),
   vinculadoEn: instante(inscripcion.enrollmentDate),
+});
+
+/** Alerta, ritmo y plan del estudiante tal como los calcula el backend. */
+const alertaDelEstudiante = (inscripcion) => ({
+  nivel: NIVEL_RIESGO[inscripcion?.riskLevel] ?? NIVEL_RIESGO.SIN_ALERTA,
+  motivos: inscripcion?.riskReasons ?? [],
+  ritmoSemanal: numeroONulo(inscripcion?.requiredWeeklyHours),
+  fechaTermino: inscripcion?.endDate ?? null,
+  compromisoSemanal: numeroONulo(inscripcion?.weeklyHoursCommitment),
 });
 
 const buscarInscripcion = async (predicado) => (await misInscripciones() ?? []).find(predicado) ?? null;
@@ -381,6 +411,8 @@ export const vinculacionHttp = {
       totalJornadas: v.totalLogs ?? 0,
       ...avanceMeta(redondear(v.registeredHours), v.requiredHours),
       solicitudesPendientes: v.pendingRequests ?? 0,
+      alerta: alertaDelEstudiante(v),
+      mensajesNoLeidos: Number(v.unreadMessages) || 0,
     }));
 
     return practicas.sort((a, b) => {
@@ -536,6 +568,13 @@ const mapearSolicitud = (log) => {
 };
 
 /** PracticeLog -> jornada del front. */
+/** Revisión del supervisor del centro de práctica. Las jornadas antiguas quedan pendientes. */
+const mapearValidacion = (log) => ({
+  estado: ESTADO_VALIDACION[log.supervisorStatus] ?? ESTADO_VALIDACION.PENDIENTE,
+  comentario: log.supervisorComment ?? null,
+  revisadaEn: instante(log.supervisorReviewedAt),
+});
+
 const mapearJornada = (log, contexto = {}, evidencia = null) => ({
   id: id(log.logId),
   vinculacionId: id(log.idEnrollment),
@@ -556,6 +595,7 @@ const mapearJornada = (log, contexto = {}, evidencia = null) => ({
   creadaEn: instante(log.createdAt),
   actualizadaEn: instante(log.createdAt),
   solicitud: mapearSolicitud(log),
+  validacion: mapearValidacion(log),
 });
 
 /** Filas de LogEvidence -> la evidencia más reciente de cada jornada. */
@@ -880,7 +920,8 @@ const mapearEntrega = (documento, vinculacionId, estudianteId, filasSubmission) 
   let estado = ESTADO_ENTREGA.PENDIENTE;
   if (activa) estado = esCorreccion(activa.status) ? ESTADO_ENTREGA.CORRECCION_SOLICITADA : ESTADO_ENTREGA.ENTREGADO;
 
-  return {
+  // Si el docente cambió el archivo después de la entrega, vuelve a quedar Pendiente.
+  return conVersionVigente({
     id: idEntrega(documento.id, id(vinculacionId), activa ? id(activa.submissionId) : null),
     documentoId: documento.id,
     vinculacionId: id(vinculacionId),
@@ -893,7 +934,7 @@ const mapearEntrega = (documento, vinculacionId, estudianteId, filasSubmission) 
       archivo: mapearArchivo(f, 'ent', f.submissionId),
       enviadaEn: instante(f.submissionDate),
     })),
-  };
+  }, documento.versionVigente);
 };
 
 /** Fila de la tarjeta del docente: la entrega más el nombre del estudiante. */
@@ -1099,6 +1140,19 @@ const TIPOS_NOTIFICACION = {
   GROUP_REACTIVATED: [TIPO_NOTIFICACION.GRUPO_REACTIVADO, TIPO_REFERENCIA.GRUPO],
   // El grupo ya no existe: no hay nada que abrir.
   GROUP_DELETED: [TIPO_NOTIFICACION.GRUPO_ELIMINADO, null],
+  // Seguimiento de alertas: al estudiante, al resumen de su práctica.
+  RISK_REMINDER: [TIPO_NOTIFICACION.RECORDATORIO_RIESGO, TIPO_REFERENCIA.GRUPO],
+  FOLLOW_UP_PLAN: [TIPO_NOTIFICACION.PLAN_SEGUIMIENTO, TIPO_REFERENCIA.GRUPO],
+  // La referencia es la vinculación: abre esa conversación.
+  MESSAGE: [TIPO_NOTIFICACION.MENSAJE_RECIBIDO, TIPO_REFERENCIA.CONVERSACION],
+  // Supervisor del centro de práctica: la referencia es la vinculación.
+  SUPERVISOR_UPDATED: [TIPO_NOTIFICACION.SUPERVISOR_ACTUALIZADO, TIPO_REFERENCIA.VINCULACION],
+  SUPERVISOR_OBSERVATION: [TIPO_NOTIFICACION.OBSERVACION_SUPERVISOR, TIPO_REFERENCIA.VINCULACION],
+  SUPERVISOR_VALIDATION: [TIPO_NOTIFICACION.VALIDACION_SUPERVISOR, TIPO_REFERENCIA.VINCULACION],
+  // Evaluación del centro de práctica.
+  EVALUATION_WAITING_TEMPLATE: [TIPO_NOTIFICACION.EVALUACION_SIN_PAUTA, TIPO_REFERENCIA.EVALUACION],
+  EVALUATION_SUBMITTED: [TIPO_NOTIFICACION.EVALUACION_RECIBIDA, TIPO_REFERENCIA.VINCULACION],
+  EVALUATION_PUBLISHED: [TIPO_NOTIFICACION.EVALUACION_PUBLICADA, TIPO_REFERENCIA.EVALUACION],
 };
 
 const tipoDeNotificacion = (notificacion) => {
@@ -1151,10 +1205,377 @@ export const notificacionHttp = {
       : `/notifications/user/${usuarioId}/unread-count`)
       .then((respuesta) => Number(respuesta.data) || 0),
 
+  /** Marca como leída una sola notificación (al abrirla con «Ver»). */
+  marcarLeida: (notificacionId) =>
+    api.put(`/notifications/${notificacionId}/read`).then(() => undefined),
+
   /** Marca como leídas todas las notificaciones, o solo las de un grupo. */
   marcarLeidas: (usuarioId, grupoId = null) =>
     api.put(grupoId
       ? `/notifications/user/${usuarioId}/group/${grupoId}/mark-read`
       : `/notifications/user/${usuarioId}/mark-read`)
       .then(() => undefined),
+};
+
+/* --------------------------------------------------- seguimiento de alertas */
+
+/** FollowUpDTO -> seguimiento del front. */
+const mapearSeguimiento = (dto) => ({
+  vinculacionId: id(dto.enrollmentId),
+  estado: ESTADO_SEGUIMIENTO[dto.status] ?? null,
+  abiertaEn: instante(dto.openedAt),
+  resueltaEn: instante(dto.resolvedAt),
+  riesgo: { nivel: NIVEL_RIESGO[dto.riskLevel] ?? NIVEL_RIESGO.SIN_ALERTA, motivos: dto.riskReasons ?? [] },
+  ritmoSemanal: numeroONulo(dto.requiredWeeklyHours),
+  fechaTermino: dto.endDate ?? null,
+  plan: {
+    fechaTermino: dto.customEndDate ?? null,
+    horasSemanales: numeroONulo(dto.weeklyHoursCommitment),
+    desde: dto.commitmentSince ?? null,
+  },
+  acciones: (dto.actions ?? []).map((accion) => ({
+    id: id(accion.actionId),
+    tipo: accion.type,
+    nota: accion.note ?? '',
+    fechaCompromiso: accion.commitmentDate ?? null,
+    creadaEn: instante(accion.createdAt),
+    // Sin docente: la cerró el sistema porque el estudiante volvió a estar al día.
+    automatica: accion.professorId === null || accion.professorId === undefined,
+  })),
+});
+
+export const seguimientoHttp = {
+  /** Estado de la alerta del estudiante y lo que el docente ha hecho con ella. */
+  obtener: (vinculacionId) =>
+    api.get(`/enrollments/${vinculacionId}/follow-up`).then(datos).then(mapearSeguimiento),
+
+  /** Contacto, acuerdo o nota. La nota es obligatoria. */
+  registrarAccion: async (vinculacionId, { tipo, nota, fechaCompromiso = null } = {}) => {
+    if (!String(nota ?? '').trim()) {
+      throw fallo(ERRORES.NO_AUTORIZADO, 'Describe brevemente lo que hiciste o acordaste.');
+    }
+    return api.post(`/enrollments/${vinculacionId}/follow-up/actions`, {
+      type: tipo, note: nota, commitmentDate: fechaCompromiso || null,
+    }).then(datos).then(mapearSeguimiento);
+  },
+
+  resolver: (vinculacionId, nota = '') =>
+    api.put(`/enrollments/${vinculacionId}/follow-up/resolve`, { note: nota })
+      .then(datos).then(mapearSeguimiento),
+
+  /** Prórroga individual y/o horas semanales comprometidas. Los dos vacíos quitan el plan. */
+  definirPlan: (vinculacionId, { fechaTermino = null, horasSemanales = null, nota = '' } = {}) =>
+    api.put(`/enrollments/${vinculacionId}/plan`, {
+      endDate: fechaTermino || null,
+      weeklyHours: horasSemanales === '' || horasSemanales === null ? null : Number(horasSemanales),
+      note: nota,
+    }).then(datos).then(mapearSeguimiento),
+};
+
+/* ----------------------------------------------------------------- mensajes */
+
+/** MessageDTO -> mensaje del front. */
+const mapearMensaje = (mensaje) => ({
+  id: id(mensaje.messageId),
+  vinculacionId: id(mensaje.enrollmentId),
+  propio: id(mensaje.senderId) === id(usuarioActual()?.id),
+  remitenteRol: rolDelBackend(mensaje.senderRole),
+  texto: mensaje.content ?? '',
+  enviadoEn: instante(mensaje.createdAt),
+  leidoEn: instante(mensaje.readAt),
+});
+
+export const mensajeHttp = {
+  /** La conversación de una vinculación. Al abrirla, lo recibido queda leído. */
+  conversacion: (vinculacionId) =>
+    api.get(`/enrollments/${vinculacionId}/messages`)
+      .then((respuesta) => (respuesta.data ?? []).map(mapearMensaje)),
+
+  enviar: async (vinculacionId, texto) => {
+    if (!String(texto ?? '').trim()) {
+      throw fallo(ERRORES.NO_AUTORIZADO, 'Escribe un mensaje antes de enviarlo.');
+    }
+    return api.post(`/enrollments/${vinculacionId}/messages`, { content: texto })
+      .then(datos).then(mapearMensaje);
+  },
+
+  /** Bandeja del docente: una conversación por estudiante, las no leídas primero. */
+  bandejaDelGrupo: (grupoId) =>
+    api.get(`/enrollments/group/${grupoId}/conversations`)
+      .then((respuesta) => (respuesta.data ?? []).map((c) => ({
+        vinculacionId: id(c.enrollmentId),
+        estudianteId: id(c.studentId),
+        nombre: c.studentName || 'Estudiante',
+        ultimoMensaje: c.lastMessage ?? null,
+        ultimoEn: instante(c.lastMessageAt),
+        noLeidos: Number(c.unread) || 0,
+        nivelRiesgo: NIVEL_RIESGO[c.riskLevel] ?? NIVEL_RIESGO.SIN_ALERTA,
+      }))),
+};
+
+/* ------------------------------------------------- supervisor del centro de práctica */
+
+/** SupervisorDTO -> supervisor del front. Sin correo, el estudiante todavía no lo registra. */
+const mapearSupervisor = (s) => ({
+  vinculacionId: id(s.enrollmentId),
+  registrado: Boolean(s.email),
+  nombre: s.name ?? '',
+  cargo: s.position ?? '',
+  correo: s.email ?? '',
+  empresa: s.company ?? '',
+  ultimoCorreoEn: instante(s.lastEmailAt),
+  pendientes: Number(s.pendingLogs) || 0,
+  validadas: Number(s.validatedLogs) || 0,
+  observadas: Number(s.observedLogs) || 0,
+  horasValidadas: Number(s.validatedHours) || 0,
+  horasRegistradas: Number(s.registeredHours) || 0,
+});
+
+export const supervisorHttp = {
+  obtener: (vinculacionId) =>
+    api.get(`/enrollments/${vinculacionId}/supervisor`).then(datos).then(mapearSupervisor),
+
+  /** { nombre, cargo, correo, empresa }: lo registra el estudiante o lo corrige el docente. */
+  guardar: (vinculacionId, { nombre, cargo, correo, empresa }) =>
+    api.put(`/enrollments/${vinculacionId}/supervisor`, {
+      name: nombre, position: cargo, email: correo, company: empresa,
+    }).then(datos).then(mapearSupervisor),
+
+  /** Docente: un enlace nuevo para enviarlo por otro medio. */
+  crearEnlace: (vinculacionId) =>
+    api.post(`/enrollments/${vinculacionId}/supervisor/link`)
+      .then(datos).then((e) => ({ url: e.url, venceEn: instante(e.expiresAt) })),
+
+  /** Docente: envía ahora el correo de validación. */
+  enviarAhora: (vinculacionId) =>
+    api.post(`/enrollments/${vinculacionId}/supervisor/send`).then(datos).then(mapearSupervisor),
+};
+
+/** SupervisorViewDTO -> lo que ve el supervisor desde su enlace. */
+const mapearVistaSupervisor = (v) => ({
+  estudiante: v.studentName ?? 'Estudiante',
+  practica: v.groupName ?? '',
+  empresa: v.company ?? '',
+  supervisor: v.supervisorName ?? '',
+  venceEn: instante(v.expiresAt),
+  soloLectura: Boolean(v.readOnly),
+  metaHoras: Number(v.minimumHours) || 0,
+  horasRegistradas: Number(v.registeredHours) || 0,
+  horasValidadas: Number(v.validatedHours) || 0,
+  jornadas: (v.logs ?? []).map((log) => ({
+    id: id(log.logId),
+    fecha: log.logDate,
+    horaInicio: hora(log.startTime),
+    horaTermino: hora(log.endTime),
+    descansoMin: log.breakMinutes ?? 0,
+    horas: Number(log.totalHours) || 0,
+    actividadPrincipal: log.mainActivity ?? log.activitiesDescription ?? '',
+    descripcion: log.mainActivity ? (log.activitiesDescription || null) : null,
+    validacion: mapearValidacion(log),
+  })),
+});
+
+/** Sin sesión: el acceso lo da el token del enlace que recibió el supervisor. */
+export const supervisorPublicoHttp = {
+  ver: (token) =>
+    api.get(`/public/supervisor/${encodeURIComponent(token)}`).then(datos).then(mapearVistaSupervisor),
+
+  /** { validar: [jornadaId], observar: [{ jornadaId, comentario }] } */
+  revisar: (token, { validar = [], observar = [] }) =>
+    api.post(`/public/supervisor/${encodeURIComponent(token)}/logs`, {
+      validate: validar.map(Number),
+      observe: observar.map((o) => ({ logId: Number(o.jornadaId), comment: o.comentario })),
+    }).then(datos).then(mapearVistaSupervisor),
+};
+
+/* ---------------------------------------- pautas de evaluación del centro de práctica */
+
+/** Sección/ítem del backend -> pauta del front (sin claves: las pone el editor). */
+const mapearSecciones = (secciones) => (secciones ?? []).map((s) => ({
+  titulo: s.title ?? '',
+  cuentaParaNota: Boolean(s.countsForFinal),
+  criterios: (s.items ?? []).map((i) => ({
+    tipo: i.type,
+    texto: i.label ?? '',
+    admiteNoAplica: Boolean(i.allowNotApplicable),
+    ponderacion: i.weight ?? null,
+    seccionOrigen: i.sourceSection ?? null,
+    minimoActividades: i.minActivities ?? null,
+  })),
+}));
+
+const mapearPauta = (p) => (p ? {
+  id: id(p.templateId),
+  espacio: p.slot,
+  version: p.version ?? 1,
+  estado: p.status,
+  bloqueada: Boolean(p.locked),
+  instrucciones: p.instructions ?? '',
+  secciones: mapearSecciones(p.sections),
+  actualizadaEn: instante(p.updatedAt),
+  publicadaEn: instante(p.publishedAt),
+} : null);
+
+const mapearConfiguracion = (c) => ({
+  grupoId: id(c.groupId),
+  modo: c.mode ?? null,
+  modoEditable: c.modeEditable !== false,
+  espacios: (c.slots ?? []).map((e) => ({
+    espacio: e.slot,
+    etiqueta: e.label,
+    publicada: mapearPauta(e.published),
+    borrador: mapearPauta(e.draft),
+  })),
+});
+
+const pautaAlBackend = (pauta) => ({
+  instructions: String(pauta.instrucciones ?? '').trim() || null,
+  sections: (pauta.secciones ?? []).map((s) => ({
+    title: String(s.titulo ?? '').trim(),
+    countsForFinal: Boolean(s.cuentaParaNota),
+    items: s.criterios.map((c) => ({
+      type: c.tipo,
+      label: String(c.texto ?? '').trim(),
+      allowNotApplicable: Boolean(c.admiteNoAplica),
+      weight: c.ponderacion === '' || c.ponderacion === null || c.ponderacion === undefined
+        ? null : Number(String(c.ponderacion).replace(',', '.')),
+      sourceSection: c.seccionOrigen === '' || c.seccionOrigen === null || c.seccionOrigen === undefined
+        ? null : Number(c.seccionOrigen),
+      minActivities: c.minimoActividades === '' || c.minimoActividades === null || c.minimoActividades === undefined
+        ? null : Number(c.minimoActividades),
+    })),
+  })),
+});
+
+export const pautaHttp = {
+  configuracion: (grupoId) =>
+    api.get(`/groups/${grupoId}/evaluation`).then(datos).then(mapearConfiguracion),
+
+  elegirModo: (grupoId, modo) =>
+    api.put(`/groups/${grupoId}/evaluation/mode`, { mode: modo }).then(datos).then(mapearConfiguracion),
+
+  /** Lee la plantilla y devuelve un borrador para revisar. El archivo no se guarda. */
+  analizarPlantilla: async (archivo) => {
+    const problema = validarPlantilla(archivo);
+    if (problema) throw fallo(ERRORES.ARCHIVO_INVALIDO, problema);
+    const cuerpo = new FormData();
+    cuerpo.append('file', archivo);
+    const r = await api.post('/documents/evaluation-templates/parse', cuerpo, multipart).then(datos);
+    return {
+      instrucciones: r.instructions ?? '',
+      secciones: mapearSecciones(r.sections),
+      advertencias: r.warnings ?? [],
+      escala: r.detectedScale ?? 7,
+      formato: r.sourceFormat ?? null,
+    };
+  },
+
+  guardarBorrador: (grupoId, espacio, pauta) =>
+    api.put(`/groups/${grupoId}/evaluation/templates/${espacio}`, pautaAlBackend(pauta))
+      .then(datos).then(mapearConfiguracion),
+
+  publicar: (grupoId, espacio) =>
+    api.post(`/groups/${grupoId}/evaluation/templates/${espacio}/publish`).then(datos).then(mapearConfiguracion),
+
+  descartarBorrador: (grupoId, espacio) =>
+    api.delete(`/groups/${grupoId}/evaluation/templates/${espacio}/draft`).then(datos).then(mapearConfiguracion),
+};
+
+/* --------------------------------------------- evaluaciones del supervisor (etapa 3) */
+
+/** Respuestas del backend -> forma del front (ver respuestasVacias en utils/pauta.js). */
+const mapearRespuestas = (r) => (r?.sections ?? []).map((seccion) => ({
+  criterios: (seccion.items ?? []).map((i) => ({
+    nota: i.grade ?? null,
+    noAplica: Boolean(i.notApplicable),
+    texto: i.text ?? '',
+    actividades: (i.activities ?? []).map((a) => ({ descripcion: a.description ?? '', nota: a.grade ?? null })),
+  })),
+}));
+
+const respuestasAlBackend = (respuestas) => ({
+  sections: (respuestas ?? []).map((seccion) => ({
+    items: seccion.criterios.map((c) => ({
+      grade: c.noAplica || c.nota === null || c.nota === '' ? null : Number(c.nota),
+      notApplicable: Boolean(c.noAplica),
+      text: c.texto ?? '',
+      activities: (c.actividades ?? []).map((a) => ({
+        description: a.descripcion ?? '',
+        grade: a.nota === null || a.nota === '' ? null : Number(a.nota),
+      })),
+    })),
+  })),
+});
+
+const mapearEvaluacion = (e) => ({
+  id: id(e.evaluationId),
+  hito: e.milestone,
+  etiqueta: e.label ?? '',
+  estado: e.status,
+  horasRequeridas: e.requiredHours ?? null,
+  alcanzado: Boolean(e.reached),
+  enviadaEn: instante(e.sentAt),
+  recordatorios: Number(e.reminderCount) || 0,
+  supervisor: e.supervisorName ?? null,
+  respondidaEn: instante(e.submittedAt),
+  nota: e.finalGrade ?? null,
+  notasPorSeccion: e.sectionGrades ?? null,
+  publicada: Boolean(e.publishedToStudent),
+  publicadaEn: instante(e.publishedAt),
+  pauta: mapearPauta(e.template),
+  respuestas: e.answers ? mapearRespuestas(e.answers) : null,
+});
+
+const mapearResultados = (lista) => (lista ?? []).map((r) => ({
+  hito: r.milestone,
+  etiqueta: r.label,
+  esperandoPauta: Number(r.waitingTemplate) || 0,
+  enviadas: Number(r.sent) || 0,
+  respondidas: Number(r.answered) || 0,
+  publicadas: Number(r.published) || 0,
+}));
+
+export const evaluacionHttp = {
+  /** Docente: todos los hitos. Estudiante: solo las evaluaciones que el docente publicó. */
+  deVinculacion: (vinculacionId) =>
+    api.get(`/enrollments/${vinculacionId}/evaluations`).then((r) => (r.data ?? []).map(mapearEvaluacion)),
+
+  enviarAhora: (vinculacionId, hito) =>
+    api.post(`/enrollments/${vinculacionId}/evaluations/${hito}/send`).then(datos).then(mapearEvaluacion),
+
+  crearEnlace: (vinculacionId, hito) =>
+    api.post(`/enrollments/${vinculacionId}/evaluations/${hito}/link`)
+      .then(datos).then((e) => ({ url: e.url, venceEn: instante(e.expiresAt) })),
+
+  publicar: (vinculacionId, hito) =>
+    api.post(`/enrollments/${vinculacionId}/evaluations/${hito}/publish`).then(datos).then(mapearEvaluacion),
+
+  resultadosDelGrupo: (grupoId) =>
+    api.get(`/groups/${grupoId}/evaluation/results`).then(datos).then(mapearResultados),
+
+  publicarDelGrupo: (grupoId, hito) =>
+    api.post(`/groups/${grupoId}/evaluation/results/${hito}/publish`).then(datos).then(mapearResultados),
+};
+
+const mapearVistaEvaluacion = (v) => ({
+  estudiante: v.studentName ?? 'Estudiante',
+  practica: v.groupName ?? '',
+  empresa: v.company ?? '',
+  supervisor: v.supervisorName ?? '',
+  etiqueta: v.label ?? 'Evaluación',
+  venceEn: instante(v.expiresAt),
+  enviada: Boolean(v.submitted),
+  enviadaEn: instante(v.submittedAt),
+  soloLectura: Boolean(v.readOnly),
+  pauta: mapearPauta(v.template),
+});
+
+/** Sin sesión: el acceso lo da el token del enlace de evaluación. */
+export const evaluacionPublicaHttp = {
+  ver: (token) =>
+    api.get(`/public/evaluation/${encodeURIComponent(token)}`).then(datos).then(mapearVistaEvaluacion),
+
+  enviar: (token, respuestas) =>
+    api.post(`/public/evaluation/${encodeURIComponent(token)}`, respuestasAlBackend(respuestas))
+      .then(datos).then(mapearVistaEvaluacion),
 };

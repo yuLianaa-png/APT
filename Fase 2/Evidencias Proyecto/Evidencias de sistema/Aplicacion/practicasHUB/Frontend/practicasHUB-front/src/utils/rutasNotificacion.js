@@ -60,6 +60,19 @@ export const destinoDe = (notificacion, rol, extras = {}) => {
     case TIPO_REFERENCIA.GRUPO:
       return rol === ROLES.DOCENTE ? `${raiz}/estudiantes` : `${raiz}/resumen`;
 
+    // Mensaje: el docente abre la conversación de ese estudiante; el estudiante, la suya.
+    case TIPO_REFERENCIA.CONVERSACION:
+      return rol === ROLES.DOCENTE ? `${raiz}/mensajes?vinculacion=${id}` : `${raiz}/mensajes`;
+
+    // Práctica de un estudiante (p. ej. observación del supervisor): el docente abre el
+    // detalle de ese estudiante; el estudiante, sus jornadas.
+    case TIPO_REFERENCIA.VINCULACION:
+      return rol === ROLES.DOCENTE ? `${raiz}/estudiantes/${id}` : `${raiz}/jornadas`;
+
+    // Evaluación del centro de práctica: el docente va a su configuración; el estudiante, al resumen.
+    case TIPO_REFERENCIA.EVALUACION:
+      return rol === ROLES.DOCENTE ? `${raiz}/evaluacion` : `${raiz}/resumen`;
+
     default:
       return null;
   }
