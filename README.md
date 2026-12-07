@@ -187,6 +187,8 @@ Los pasos, los ajustes de memoria para el plan gratuito y los problemas comunes 
 ## Metodología
 Se utilizó una adaptación de **Scrum** con un enfoque ágil e iterativo, porque permite ajustar las reglas de negocio del MVP de forma incremental y entregar valor funcional en ciclos cortos. La documentación (requerimientos, Product Backlog, Definition of Done, manual funcional, retrospectivas y diagramas) se encuentra en `Fase 2/Evidencias Proyecto/Evidencias de documentación`.
 
+El registro de sprints, con fechas, tareas por integrante y los commits que respaldan cada una, está en [`Fase 3/Evidencias Grupales/Registro_de_Sprints_PracticasHub.md`](Fase%203/Evidencias%20Grupales/Registro_de_Sprints_PracticasHub.md).
+
 ## Arquitectura
 El sistema separa el frontend del backend, y el backend está construido con **microservicios** para separar dominios.
 
