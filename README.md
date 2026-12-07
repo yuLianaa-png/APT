@@ -95,6 +95,31 @@ practicasHUB/
 └── DESPLIEGUE.md           Guía de despliegue en Render
 ```
 
+## Ramas del repositorio
+La rama principal es `main`: contiene la versión desplegada en Render. Cada funcionalidad del backend se desarrolló en su propia rama y se integró a `main` con un merge.
+
+**Integradas a `main` (merge)**
+
+| Rama | Contenido | Último commit | Responsable |
+| --- | --- | --- | --- |
+| `backend` | Base de los microservicios y el API Gateway | 30-09-2026 | Yuliana Román |
+| `feature/system-core` | Grupos, vinculación y jornadas | 03-11-2026 | Yuliana Román |
+| `feature/notification` | Servicio de notificaciones | 13-11-2026 | Yuliana Román |
+| `deploy-render` | Configuración del despliegue en Render | 16-11-2026 | Yuliana Román |
+| `feature/seguimiento` | Alertas, seguimiento, mensajes, supervisor y pautas | 25-11-2026 | Yuliana Román |
+| `feature/vista-previa` | Vista previa de archivos y ajustes finales | 03-12-2026 | Yuliana Román |
+
+**Frontend (incorporado a `main` sin merge)**
+
+Las ramas del frontend (`Frontend`, `Frontend-completado`, `fix/vinculacion-docente` y las `feature/` de vistas: `U-01`, `V-01`, `V-02`, `A-1`, `A-02`, `A-03`, `R-1/R-2`, `Vista-inicio-docente`) las desarrolló Nicolás Fernández entre el 22-09 y el 14-11-2026. Su versión final (`Frontend-completado`) se copió a `main` el 14-11-2026 en el commit «feat: conexión entre el backend y el frontend», por eso esas ramas no aparecen como integradas.
+
+**Sin integrar**
+
+| Rama | Motivo |
+| --- | --- |
+| `feature/authentication` | Configuración inicial del auth-service y Docker Compose; el auth-service de `main` llegó por las ramas integradas |
+| `conexion-backend-frontend` | Solo contiene limpieza de archivos ya resuelta en `main` |
+
 ## Ejecución local
 1. **Requisitos previos:**
    - Java 17 o superior.
