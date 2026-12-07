@@ -22,7 +22,7 @@ Los sprints 1 a 7 son una **reconstrucción**: sus fechas son las de la activida
 | 3 | 06-10 al 25-10 | 2 | Autenticación y servicio de prácticas | Retrospectiva 4 |
 | 4 | 26-10 al 08-11 | 2 | Vistas principales y núcleo del sistema | Retrospectiva 3 |
 | 5 | 09-11 al 16-11 | 2 | Integración, seguridad, alertas y despliegue | Retrospectiva 6 |
-| 6 | 17-11 al 30-11 | 3 | Seguimiento, supervisor y evaluación | Pendiente (ver sprint 8) |
+| 6 | 17-11 al 30-11 | 3 | Seguimiento, supervisor y evaluación | Retrospectiva 7 |
 | 7 | 01-12 al 06-12 | 3 | Correcciones de las pruebas del equipo | Pendiente (ver sprint 8) |
 | 8 | 07-12 al 14-12 | 3 | Cierre: evidencias, pruebas y presentación final | Al cierre del sprint |
 
@@ -104,7 +104,7 @@ No hay commits en el repositorio en estas dos semanas.
 | Yuliana | Seguimiento de alertas, plan/prórroga y mensajes (`4d9d96c`), validación del supervisor (`b3c5a2d`), cron-job (`eddc3fa`), pautas configurables y evaluación (`d384620`), filtro de notificaciones (`f501218`), ajustes de experiencia de usuario (`25c4bb3`) |
 
 **Historias relacionadas:** nuevas (requerimientos RF-21 a RF-29, pendientes de incorporar al Product Backlog).
-**Revisión:** sin retrospectiva registrada; se hará en el sprint 8.
+**Revisión:** Retrospectiva 7 (*Nuevas funciones y cierre del proyecto*), realizada el 07-12 por WhatsApp con los tres integrantes.
 
 ### Sprint 7 · 01-12 al 06-12 · Correcciones de las pruebas del equipo
 
@@ -126,15 +126,15 @@ No hay commits en el repositorio en estas dos semanas.
 | Colección de Postman y reporte de pruebas de la API (43/43) | Yuliana | Hecho (07-12) | `029842e` |
 | Registro de sprints reconstruido | Yuliana | Hecho (07-12) | Este documento |
 | Agregar RF-21 a RF-29 a Requerimientos y Product Backlog | Jonatán | Pendiente | |
-| Retrospectiva de la Fase 3 (sprints 6 a 8) | Equipo | Pendiente | |
-| Video de demostración | Nicolás | Pendiente | |
+| Retrospectiva de la Fase 3 (Retrospectiva 7) | Equipo | Hecho (07-12) | Retrospectivas_Agiles_PracticasHub.docx |
+| Video de demostración (va dentro de la presentación, no en el repositorio) | Nicolás | Pendiente | Diapositiva 11 de la presentación final |
 | Actualizar presentación y ensayar con tiempos | Equipo | Pendiente | |
 
 **Seguimiento diario:**
 
 | Fecha | Avance | Bloqueos |
 | --- | --- | --- |
-| 07-12 | `.mailmap`, ramas, pruebas de Postman y registro de sprints | Jonatán sin disponibilidad el 07 y 08-12 |
+| 07-12 | `.mailmap`, ramas, pruebas de Postman, registro de sprints y Retrospectiva 7 (reunión del equipo por WhatsApp) | Jonatán sin disponibilidad el 07 y 08-12 |
 | | | |
 
 **Revisión del sprint (14-12):** *completar al cierre.*
